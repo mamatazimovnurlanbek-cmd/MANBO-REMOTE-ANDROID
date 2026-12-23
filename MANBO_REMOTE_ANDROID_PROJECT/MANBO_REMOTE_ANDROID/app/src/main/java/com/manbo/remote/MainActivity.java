@@ -44,7 +44,6 @@ public class MainActivity extends Activity {
     private final int TEXT = Color.rgb(239, 246, 255);
     private final int MUTED = Color.rgb(151, 166, 190);
     private final int ACCENT = Color.rgb(94, 234, 212);
-    private final int BLUE = Color.rgb(96, 165, 250);
     private final int WARN = Color.rgb(251, 191, 36);
 
     private BluetoothAdapter bluetoothAdapter;
@@ -84,15 +83,14 @@ public class MainActivity extends Activity {
         TextView logo = text("M", 20, ACCENT, true);
         logo.setGravity(Gravity.CENTER);
         logo.setBackground(round(PANEL_2, 16, ACCENT, 1));
-        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(48), dp(48));
-        brandRow.addView(logo, logoLp);
+        brandRow.addView(logo, new LinearLayout.LayoutParams(dp(48), dp(48)));
         LinearLayout brandText = new LinearLayout(this);
         brandText.setOrientation(LinearLayout.VERTICAL);
         brandText.setPadding(dp(12), 0, 0, 0);
         brandText.addView(text("MANBO", 22, TEXT, true));
         brandText.addView(text("ROBOT REMOTE  ·  ANDROID", 10, MUTED, true));
         brandRow.addView(brandText, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView version = text("V1.0", 11, ACCENT, true);
+        TextView version = text("V1.0.1", 11, ACCENT, true);
         version.setPadding(dp(10), dp(7), dp(10), dp(7));
         version.setBackground(round(PANEL_2, 20, Color.TRANSPARENT, 0));
         brandRow.addView(version);
@@ -123,8 +121,7 @@ public class MainActivity extends Activity {
         addSpace(connCard, 12);
         LinearLayout statusRow = new LinearLayout(this);
         statusRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView dot = text("●", 13, WARN, true);
-        statusRow.addView(dot);
+        statusRow.addView(text("●", 13, WARN, true));
         connectionStatus = text(" Не подключено", 12, MUTED, true);
         statusRow.addView(connectionStatus);
         connCard.addView(statusRow);
@@ -133,7 +130,6 @@ public class MainActivity extends Activity {
         LinearLayout moveCard = card(root);
         addSectionTitle(moveCard, "MOVEMENT", "Удерживай направление — отпусти для остановки");
         LinearLayout row1 = centeredRow(moveCard);
-        addSpace(row1, 0);
         addMoveButton(row1, "↑", "ВПЕРЁД", 0x33);
         LinearLayout row2 = centeredRow(moveCard);
         addMoveButton(row2, "←", "НАЛЕВО", 0x35);
@@ -145,18 +141,19 @@ public class MainActivity extends Activity {
         row2.addView(center, centerLp);
         addMoveButton(row2, "→", "НАПРАВО", 0x36);
         LinearLayout row3 = centeredRow(moveCard);
-        addSpace(row3, 0);
         addMoveButton(row3, "↓", "НАЗАД", 0x34);
         addSpace(root, 16);
 
         LinearLayout poseCard = card(root);
         addSectionTitle(poseCard, "POSES", "Положения робота");
-        addButtonGrid(poseCard, new String[][]{{"Встать", "Сесть"}, {"Лечь", "Расслабиться"}}, new int[][]{{0x31, 0x30}, {0x32, 0x29}});
+        addButtonGrid(poseCard, new String[][]{{"Встать", "Сесть"}, {"Лечь", "Расслабиться"}},
+                new int[][]{{0x31, 0x30}, {0x32, 0x29}});
         addSpace(root, 16);
 
         LinearLayout actionCard = card(root);
         addSectionTitle(actionCard, "ACTIONS", "Трюки и поведение");
-        addButtonGrid(actionCard, new String[][]{{"Приветствие", "Хвост"}, {"Покачиваться", "Прыжок вперёд"}, {"Прыжок назад", "Скорость движения +"}, {"Скорость покачивания +", ""}},
+        addButtonGrid(actionCard, new String[][]{{"Приветствие", "Хвост"}, {"Покачиваться", "Прыжок вперёд"},
+                        {"Прыжок назад", "Скорость движения +"}, {"Скорость покачивания +", ""}},
                 new int[][]{{0x43, 0x40}, {0x37, 0x41}, {0x42, 0x38}, {0x39, -1}});
         addSpace(root, 16);
 
@@ -182,7 +179,6 @@ public class MainActivity extends Activity {
         TextView safety = text("Проверяй движения на полу и держи робота под контролем. Отдельной команды STOP в исходном протоколе нет: отпускание направления отправляет команду «Встать» (0x31).", 10, WARN, false);
         safety.setPadding(0, dp(8), 0, 0);
         footer.addView(safety);
-
         setContentView(scroll);
     }
 
@@ -257,7 +253,8 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             BluetoothSocket candidate = null;
             try {
-                bluetoothAdapter.cancelDiscovery();
+                // This app connects only to an already-paired device, so discovery is not needed.
+                // Avoid cancelDiscovery(): Android 12+ requires BLUETOOTH_SCAN for that call.
                 try {
                     candidate = device.createRfcommSocketToServiceRecord(SPP_UUID);
                     candidate.connect();
@@ -301,7 +298,6 @@ public class MainActivity extends Activity {
     }
 
     private void sendCommand(int command, String label) {
-        // A single queue preserves press/release byte order for movement controls.
         commandQueue.execute(() -> {
             try {
                 synchronized (outputLock) {
@@ -400,8 +396,7 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(15), dp(15), dp(15), dp(15));
         box.setBackground(round(PANEL, 20, Color.rgb(36, 51, 78), 1));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        parent.addView(box, lp);
+        parent.addView(box, new LinearLayout.LayoutParams(-1, -2));
         return box;
     }
 
