@@ -1,38 +1,48 @@
 using System;
 using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
+using System.IO.Ports;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Speech.Recognition;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using System.Diagnostics;
-using System.Drawing;
-using System.IO.Ports;
-using System.Speech.Recognition;
-using System.Text.Json;
 
 namespace ManboControl;
 
 public sealed class MainForm : Form
 {
-    private static readonly Color Bg = Color.FromArgb(248, 245, 237);
-    private static readonly Color Ink = Color.FromArgb(38, 49, 70);
-    private static readonly Color Muted = Color.FromArgb(112, 125, 146);
-    private static readonly Color Blue = Color.FromArgb(216, 235, 250);
-    private static readonly Color Lilac = Color.FromArgb(233, 226, 247);
-    private static readonly Color Mint = Color.FromArgb(222, 242, 231);
-    private static readonly Color Yellow = Color.FromArgb(255, 243, 205);
-    private static readonly Color Pink = Color.FromArgb(249, 222, 228);
+    private static readonly Color Bg = Color.FromArgb(7, 19, 32);
+    private static readonly Color Panel = Color.FromArgb(15, 35, 54);
+    private static readonly Color PanelAlt = Color.FromArgb(22, 48, 70);
+    private static readonly Color Border = Color.FromArgb(39, 72, 94);
+    private static readonly Color TextMain = Color.FromArgb(239, 247, 252);
+    private static readonly Color Muted = Color.FromArgb(145, 170, 190);
+    private static readonly Color Teal = Color.FromArgb(64, 224, 193);
+    private static readonly Color Blue = Color.FromArgb(64, 119, 170);
+    private static readonly Color Lilac = Color.FromArgb(82, 80, 139);
+    private static readonly Color Pink = Color.FromArgb(153, 76, 97);
+    private static readonly Color Yellow = Color.FromArgb(137, 107, 48);
+    private static readonly Color Green = Color.FromArgb(76, 177, 132);
+    private static readonly Color Red = Color.FromArgb(205, 87, 96);
 
     private readonly BlockingCollection<CommandItem> _queue = new();
     private readonly Thread _serialThread;
     private readonly System.Windows.Forms.Timer _portTimer = new() { Interval = 3000 };
     private readonly string _settingsPath;
-    private readonly ComboBox _ports = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 125 };
-    private readonly Label _status = new() { AutoSize = true, ForeColor = Muted, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
-    private readonly Label _last = new() { AutoSize = true, ForeColor = Muted };
-    private readonly Label _voiceStatus = new() { AutoSize = true, ForeColor = Muted };
-    private readonly Button _voiceButton;
+    private readonly ComboBox _ports = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 132 };
+    private readonly Label _status = new() { AutoSize = false, ForeColor = Muted, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft };
+    private readonly Label _last = new() { AutoSize = false, ForeColor = Muted, Font = new Font("Segoe UI", 9.2f) };
+    private readonly Label _voiceStatus = new() { AutoSize = false, ForeColor = Muted, Font = new Font("Segoe UI", 9.2f) };
+    private readonly ManboButton _voiceButton;
+    private readonly FlowLayoutPanel _leftFlow;
+    private readonly FlowLayoutPanel _rightFlow;
+    private readonly Panel _contentHost;
     private SpeechRecognitionEngine? _speech;
     private volatile bool _closing;
     private int _portScanBusy;
@@ -40,15 +50,19 @@ public sealed class MainForm : Form
     private record CommandItem(string Port, byte Code, string Label);
     private sealed record SettingsModel(string? LastPort);
 
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
     public MainForm()
     {
-        Text = "MANBO CONTROL 4.0  |  Робот-пёс";
+        Text = "MANBO CONTROL 5.0  |  Робот-пёс";
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(930, 650);
-        Size = new Size(1180, 790);
+        MinimumSize = new Size(980, 700);
+        Size = new Size(1280, 900);
         BackColor = Bg;
-        ForeColor = Ink;
+        ForeColor = TextMain;
         Font = new Font("Segoe UI", 10);
+        Icon = CreateWindowIcon();
         FormClosing += OnClosing;
 
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
@@ -56,147 +70,319 @@ public sealed class MainForm : Form
         Directory.CreateDirectory(settingsDir);
         _settingsPath = Path.Combine(settingsDir, "settings.json");
 
-        _voiceButton = CreateButton("🎙 Слушать команду", Mint, StartVoice);
-        BuildLayout();
+        _voiceButton = MakeButton("🎙  Слушать команду", Teal, Bg, StartVoice);
+
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Bg,
+            Padding = new Padding(20, 16, 20, 12),
+            ColumnCount = 1,
+            RowCount = 4
+        };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 94));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        Controls.Add(root);
+
+        root.Controls.Add(BuildHeader(), 0, 0);
+        root.Controls.Add(BuildConnectionCard(), 0, 1);
+
+        _contentHost = new Panel { Dock = DockStyle.Fill, BackColor = Bg, Padding = new Padding(0, 2, 0, 2) };
+        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Bg, ColumnCount = 2, RowCount = 1 };
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 65));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35));
+        _leftFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
+            AutoScroll = true, BackColor = Bg, Padding = new Padding(0, 0, 12, 8)
+        };
+        _rightFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
+            AutoScroll = true, BackColor = Bg, Padding = new Padding(4, 0, 0, 8)
+        };
+        grid.Controls.Add(_leftFlow, 0, 0);
+        grid.Controls.Add(_rightFlow, 1, 0);
+        _contentHost.Controls.Add(grid);
+        root.Controls.Add(_contentHost, 0, 2);
+        root.Controls.Add(BuildFooter(), 0, 3);
+
+        BuildLeftCards();
+        BuildRightCards();
+        _contentHost.SizeChanged += (_, _) => ResizeCards();
+        Shown += (_, _) => { ResizeCards(); RefreshPorts(); };
 
         _serialThread = new Thread(SerialLoop) { IsBackground = true, Name = "MANBO .NET Serial Worker" };
         _serialThread.Start();
-        Shown += (_, _) => RefreshPorts();
         _portTimer.Tick += (_, _) => RefreshPorts();
         _portTimer.Start();
     }
 
-    private void BuildLayout()
+    private Control BuildHeader()
     {
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(18), BackColor = Bg };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
-        Controls.Add(root);
-
         var header = new Panel { Dock = DockStyle.Fill, BackColor = Bg };
-        var mascot = new Label { Text = "🐶", Font = new Font("Segoe UI Emoji", 39), AutoSize = true, Location = new Point(4, 4) };
-        var title = new Label { Text = "MANBO", Font = new Font("Segoe UI", 27, FontStyle.Bold), ForeColor = Ink, AutoSize = true, Location = new Point(88, 5) };
-        var subtitle = new Label { Text = "МАЛЕНЬКИЙ ПЁС · БОЛЬШОЕ УПРАВЛЕНИЕ", Font = new Font("Segoe UI", 9, FontStyle.Bold), ForeColor = Muted, AutoSize = true, Location = new Point(92, 52) };
-        var version = new Label { Text = "4.0  ·  .NET SERIAL", Font = new Font("Segoe UI", 12, FontStyle.Bold), ForeColor = Color.FromArgb(76, 145, 201), AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right };
-        header.Controls.AddRange([mascot, title, subtitle, version]);
-        header.Resize += (_, _) => version.Location = new Point(header.ClientSize.Width - version.Width - 18, 28);
-        root.Controls.Add(header, 0, 0);
+        var logo = new Panel { Size = new Size(60, 60), Location = new Point(2, 5) };
+        logo.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var brush = new SolidBrush(Teal);
+            e.Graphics.FillEllipse(brush, 1, 1, 58, 58);
+            using var font = new Font("Segoe UI", 27, FontStyle.Bold);
+            using var textBrush = new SolidBrush(Bg);
+            var rect = new RectangleF(1, 2, 58, 56);
+            using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            e.Graphics.DrawString("M", font, textBrush, rect, format);
+        };
+        header.Controls.Add(logo);
 
-        var main = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Bg };
-        main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 74));
-        main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 26));
-        root.Controls.Add(main, 0, 1);
+        var title = new Label
+        {
+            Text = "MANBO", AutoSize = true, Location = new Point(78, 2),
+            Font = new Font("Segoe UI", 28, FontStyle.Bold), ForeColor = TextMain
+        };
+        var subtitle = new Label
+        {
+            Text = "ПУЛЬТ УПРАВЛЕНИЯ РОБОТОМ", AutoSize = true, Location = new Point(82, 50),
+            Font = new Font("Segoe UI", 9, FontStyle.Bold), ForeColor = Muted
+        };
+        var version = new Label
+        {
+            Text = "5.0  ·  .NET SERIAL", AutoSize = true,
+            Font = new Font("Segoe UI", 11, FontStyle.Bold), ForeColor = Teal,
+            Anchor = AnchorStyles.Top | AnchorStyles.Right
+        };
+        header.Controls.AddRange([title, subtitle, version]);
+        header.Resize += (_, _) => version.Location = new Point(header.ClientSize.Width - version.Width - 8, 23);
+        return header;
+    }
 
-        var left = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Bg, Padding = new Padding(0, 0, 12, 0) };
-        var right = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Bg };
-        main.Controls.Add(left, 0, 0);
-        main.Controls.Add(right, 1, 0);
+    private Control BuildConnectionCard()
+    {
+        var card = new ManboCard { Dock = DockStyle.Fill, BackColor = Panel, Padding = new Padding(15, 10, 15, 10) };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.Transparent, ColumnCount = 5, RowCount = 2 };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 164));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 172));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var connection = Card(LeftWidth, 95);
-        AddHeader(connection, "BLUETOOTH", "Windows .NET SerialPort · одна короткая COM-сессия на команду");
-        _ports.Location = new Point(16, 49);
+        var heading = MakeLabel("BLUETOOTH CONNECTION", 9, Teal, true);
+        layout.Controls.Add(heading, 0, 0);
+        layout.SetColumnSpan(heading, 5);
+        _ports.FlatStyle = FlatStyle.Flat;
+        _ports.BackColor = PanelAlt;
+        _ports.ForeColor = TextMain;
         _ports.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-        connection.Controls.Add(_ports);
-        var refresh = CreateButton("Обновить", Color.FromArgb(239, 243, 248), () => RefreshPorts());
-        refresh.Location = new Point(150, 47); refresh.Size = new Size(105, 36); connection.Controls.Add(refresh);
-        var check = CreateButton("Проверить / ВСТАТЬ", Pink, () => Enqueue(0x31, "Встать / проверить связь"));
-        check.Location = new Point(264, 47); check.Size = new Size(172, 36); connection.Controls.Add(check);
-        _status.Location = new Point(455, 57); connection.Controls.Add(_status);
-        left.Controls.Add(connection);
+        _ports.Margin = new Padding(0, 2, 8, 0);
+        layout.Controls.Add(_ports, 0, 1);
 
-        var movement = Card(LeftWidth, 330);
-        AddHeader(movement, "ПОЕХАЛИ!", "Удерживай направление — отпускание отправляет команду «Встать»");
-        var pad = new TableLayoutPanel { Location = new Point(0, 74), Size = new Size(LeftWidth, 220), ColumnCount = 3, RowCount = 3, BackColor = Color.White };
-        for (int c = 0; c < 3; c++) pad.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
-        for (int r = 0; r < 3; r++) pad.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33f));
+        var refresh = MakeButton("Обновить", PanelAlt, TextMain, RefreshPorts);
+        refresh.Margin = new Padding(0, 2, 8, 0);
+        layout.Controls.Add(refresh, 1, 1);
+
+        var test = MakeButton("Проверить / ВСТАТЬ", Pink, TextMain, () => Enqueue(0x31, "Встать / проверить связь"));
+        test.Margin = new Padding(0, 2, 8, 0);
+        layout.Controls.Add(test, 2, 1);
+
+        var settings = MakeButton("Bluetooth", PanelAlt, TextMain, () =>
+        {
+            try { Process.Start(new ProcessStartInfo("ms-settings:bluetooth") { UseShellExecute = true }); }
+            catch { SetStatus("Не удалось открыть настройки Bluetooth", false); }
+        });
+        settings.Margin = new Padding(0, 2, 8, 0);
+        layout.Controls.Add(settings, 3, 1);
+
+        _status.Dock = DockStyle.Fill;
+        layout.Controls.Add(_status, 4, 1);
+        card.Controls.Add(layout);
+        return card;
+    }
+
+    private Control BuildFooter()
+    {
+        var footer = new Panel { Dock = DockStyle.Fill, BackColor = Bg };
+        _last.Dock = DockStyle.Fill;
+        footer.Controls.Add(_last);
+        var protocol = MakeLabel("SPP  ·  9600  ·  8N1  ·  WINDOWS SERIALPORT", 8.5f, Muted, true);
+        protocol.AutoSize = true;
+        protocol.Anchor = AnchorStyles.Right | AnchorStyles.Top;
+        footer.Controls.Add(protocol);
+        footer.Resize += (_, _) => protocol.Location = new Point(footer.ClientSize.Width - protocol.Width - 4, 15);
+        return footer;
+    }
+
+    private void BuildLeftCards()
+    {
+        var movement = CreateCard(_leftFlow, "ДВИЖЕНИЕ", "Удерживай направление. Отпусти — робот выполнит команду «Встать».", 356);
+        var pad = new TableLayoutPanel
+        {
+            Location = new Point(14, 66), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            Height = 258, ColumnCount = 3, RowCount = 3, BackColor = Panel
+        };
+        for (int i = 0; i < 3; i++) pad.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.333f));
+        for (int i = 0; i < 3; i++) pad.RowStyles.Add(new RowStyle(SizeType.Percent, 33.333f));
         pad.Controls.Add(HoldButton("▲\nВПЕРЁД", 0x33, "Вперёд", Blue), 1, 0);
-        pad.Controls.Add(HoldButton("◀  ВЛЕВО", 0x35, "Поворот влево", Lilac), 0, 1);
-        pad.Controls.Add(CreateButton("СТОП\nВСТАТЬ", Pink, () => Enqueue(0x31, "Встать / стоп")), 1, 1);
-        pad.Controls.Add(HoldButton("ВПРАВО  ▶", 0x36, "Поворот вправо", Lilac), 2, 1);
+        pad.Controls.Add(HoldButton("◀  НАЛЕВО", 0x35, "Поворот влево", Lilac), 0, 1);
+        pad.Controls.Add(MakeButton("СТОП\nВСТАТЬ", Pink, TextMain, () => Enqueue(0x31, "Стоп / встать")), 1, 1);
+        pad.Controls.Add(HoldButton("НАПРАВО  ▶", 0x36, "Поворот вправо", Lilac), 2, 1);
         pad.Controls.Add(HoldButton("▼\nНАЗАД", 0x34, "Назад", Blue), 1, 2);
         movement.Controls.Add(pad);
-        left.Controls.Add(movement);
 
-        var poses = Card(LeftWidth, 135); AddHeader(poses, "ПОЗЫ", "Положения робота");
-        AddGridButtons(poses, 2, [ ("Расслабиться", 0x29), ("Сесть", 0x30), ("Встать", 0x31), ("Лечь", 0x32) ], new Point(12, 62), LeftWidth - 24);
-        left.Controls.Add(poses);
+        var poses = CreateCard(_leftFlow, "ПОЗЫ", "Основные положения робота.", 166);
+        AddTwoColumnButtons(poses, 66, [
+            ("Расслабиться", 0x29, PanelAlt), ("Сесть", 0x30, PanelAlt),
+            ("Встать", 0x31, PanelAlt), ("Лечь", 0x32, PanelAlt)
+        ]);
 
-        var actions = Card(LeftWidth, 148); AddHeader(actions, "ГОЛОСОВОЕ УПРАВЛЕНИЕ", "Использует установленный в Windows русский речевой движок");
-        _voiceStatus.Location = new Point(16, 65); actions.Controls.Add(_voiceStatus);
-        _voiceButton.Location = new Point(16, 91); _voiceButton.Size = new Size(220, 42); actions.Controls.Add(_voiceButton);
-        left.Controls.Add(actions);
+        var voice = CreateCard(_leftFlow, "ГОЛОСОВОЕ УПРАВЛЕНИЕ", "Команды на русском языке через микрофон компьютера.", 146);
+        _voiceStatus.Location = new Point(16, 62);
+        _voiceStatus.Size = new Size(500, 22);
+        voice.Controls.Add(_voiceStatus);
+        _voiceButton.Location = new Point(16, 88);
+        _voiceButton.Size = new Size(240, 42);
+        voice.Controls.Add(_voiceButton);
+    }
 
-        var play = Card(RightWidth, 360); AddHeader(play, "ИГРАЕМ", "Трюки и поведение");
-        int y = 62;
-        foreach (var item in new (string, int, Color)[] {
-            ("👋 Приветствие", 0x43, Mint), ("🐾 Хвост", 0x40, Yellow), ("🎉 Прыжок вперёд", 0x41, Pink),
-            ("↩ Прыжок назад", 0x42, Lilac), ("〰 Покачивание", 0x37, Color.FromArgb(223,241,245)),
-            ("Быстрее движение", 0x38, Color.FromArgb(237,241,250)), ("Быстрее покачивание", 0x39, Color.FromArgb(237,241,250)) })
+    private void BuildRightCards()
+    {
+        var actions = CreateCard(_rightFlow, "ИГРАЕМ", "Трюки и поведение.", 378);
+        int y = 65;
+        foreach (var item in new (string Label, byte Code, Color Fill)[] {
+            ("👋  Приветствие", 0x43, Green), ("🐾  Хвост", 0x40, Yellow),
+            ("🎉  Прыжок вперёд", 0x41, Pink), ("↩  Прыжок назад", 0x42, Lilac),
+            ("〰  Покачивание", 0x37, PanelAlt), ("Быстрее движение", 0x38, PanelAlt),
+            ("Быстрее покачивание", 0x39, PanelAlt)
+        })
         {
-            var b = CreateButton(item.Item1, item.Item3, () => Enqueue((byte)item.Item2, item.Item1));
-            b.Location = new Point(12, y); b.Size = new Size(RightWidth - 24, 38); play.Controls.Add(b); y += 42;
+            var button = MakeButton(item.Label, item.Fill, TextMain, () => Enqueue(item.Code, item.Label));
+            button.Location = new Point(14, y);
+            button.Size = new Size(260, 39);
+            button.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            actions.Controls.Add(button);
+            y += 43;
         }
-        right.Controls.Add(play);
 
-        var lighting = Card(RightWidth, 173); AddHeader(lighting, "ПОДСВЕТКА", "LED и эффект дыхания");
-        int ly = 62;
-        foreach (var item in new (string, byte, Color)[] { ("Свет ВКЛ",0x44,Yellow), ("Свет ВЫКЛ",0x45,Color.FromArgb(241,243,246)), ("Дыхание LED ВКЛ",0x46,Mint), ("Дыхание LED ВЫКЛ",0x47,Color.FromArgb(241,243,246)) })
+        var lighting = CreateCard(_rightFlow, "ПОДСВЕТКА", "LED и эффект дыхания.", 226);
+        int ly = 65;
+        foreach (var item in new (string Label, byte Code, Color Fill)[] {
+            ("Свет ВКЛ", 0x44, Yellow), ("Свет ВЫКЛ", 0x45, PanelAlt),
+            ("Дыхание LED ВКЛ", 0x46, Green), ("Дыхание LED ВЫКЛ", 0x47, PanelAlt)
+        })
         {
-            var b = CreateButton(item.Item1, item.Item3, () => Enqueue(item.Item2, item.Item1));
-            b.Location = new Point(12, ly); b.Size = new Size(RightWidth - 24, 34); lighting.Controls.Add(b); ly += 36;
+            var button = MakeButton(item.Label, item.Fill, TextMain, () => Enqueue(item.Code, item.Label));
+            button.Location = new Point(14, ly);
+            button.Size = new Size(260, 34);
+            button.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            lighting.Controls.Add(button);
+            ly += 37;
         }
-        right.Controls.Add(lighting);
 
-        var footer = new Panel { Dock = DockStyle.Fill, BackColor = Bg };
-        _last.Location = new Point(5, 16); footer.Controls.Add(_last);
-        var protocol = new Label { Text = "SPP · 9600 · 8N1 · .NET SerialPort", ForeColor = Muted, AutoSize = true, Anchor = AnchorStyles.Right | AnchorStyles.Top };
-        footer.Controls.Add(protocol);
-        footer.Resize += (_, _) => protocol.Location = new Point(footer.ClientSize.Width - protocol.Width - 8, 16);
-        root.Controls.Add(footer, 0, 2);
+        var info = CreateCard(_rightFlow, "СВЯЗЬ", "Bluetooth Classic SPP · 9600 бод · 8N1.", 100);
+        var infoText = MakeLabel("Подключай только один пульт одновременно: Windows или Android.", 9, Muted, false);
+        infoText.Location = new Point(15, 62);
+        infoText.Size = new Size(260, 34);
+        infoText.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+        info.Controls.Add(infoText);
     }
 
-    private int LeftWidth => Math.Max(550, (int)(ClientSize.Width * 0.70));
-    private int RightWidth => Math.Max(240, (int)(ClientSize.Width * 0.24));
-
-    private static Panel Card(int width, int height) => new() { Width = width, Height = height, BackColor = Color.White, Margin = new Padding(0, 0, 0, 12), BorderStyle = BorderStyle.FixedSingle };
-
-    private static void AddHeader(Control parent, string title, string subtitle)
+    private ManboCard CreateCard(FlowLayoutPanel parent, string title, string subtitle, int height)
     {
-        var a = new Label { Text = title, Location = new Point(16, 12), AutoSize = true, Font = new Font("Segoe UI", 12, FontStyle.Bold), ForeColor = Ink };
-        var b = new Label { Text = subtitle, Location = new Point(16, 36), AutoSize = true, Font = new Font("Segoe UI", 8.5f), ForeColor = Muted };
-        parent.Controls.Add(a); parent.Controls.Add(b);
+        var card = new ManboCard { Height = height, Width = 500, Margin = new Padding(0, 0, 0, 12), BackColor = Panel, Padding = new Padding(0) };
+        card.Controls.Add(MakeLabel(title, 11, Teal, true, new Point(15, 12)));
+        card.Controls.Add(MakeLabel(subtitle, 8.5f, Muted, false, new Point(15, 36)));
+        parent.Controls.Add(card);
+        return card;
     }
 
-    private static Button CreateButton(string text, Color color, Action action)
+    private void ResizeCards()
     {
-        var b = new Button { Text = text, BackColor = color, ForeColor = Ink, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Cursor = Cursors.Hand, Margin = new Padding(5), Size = new Size(150, 42), UseVisualStyleBackColor = false };
-        b.FlatAppearance.BorderSize = 0;
-        b.Click += (_, _) => action();
-        return b;
+        if (_contentHost.ClientSize.Width < 10) return;
+        int usable = _contentHost.ClientSize.Width;
+        int leftWidth = (int)(usable * 0.65) - 14;
+        int rightWidth = usable - leftWidth - 16;
+        foreach (Control c in _leftFlow.Controls) c.Width = Math.Max(420, leftWidth);
+        foreach (Control c in _rightFlow.Controls) c.Width = Math.Max(260, rightWidth);
     }
 
-    private Button HoldButton(string text, byte code, string label, Color color)
+    private void AddTwoColumnButtons(Panel parent, int top, (string Label, byte Code, Color Fill)[] items)
     {
-        var b = CreateButton(text, color, () => { });
-        b.Dock = DockStyle.Fill;
-        b.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) Enqueue(code, label); };
-        b.MouseUp += (_, e) => { if (e.Button == MouseButtons.Left) Enqueue(0x31, "Встать / отпускание движения"); };
-        b.MouseLeave += (_, _) => { if (b.Capture) Enqueue(0x31, "Встать / отпускание движения"); };
-        return b;
-    }
-
-    private void AddGridButtons(Panel parent, int columns, (string Label, byte Code)[] items, Point start, int width)
-    {
-        int gap = 8, rows = (int)Math.Ceiling(items.Length / (double)columns), bw = (width - gap * (columns - 1)) / columns;
+        int gap = 8;
         for (int i = 0; i < items.Length; i++)
         {
             int index = i;
-            var button = CreateButton(items[i].Label, Color.FromArgb(242, 245, 249), () => Enqueue(items[index].Code, items[index].Label));
-            button.Location = new Point(start.X + (i % columns) * (bw + gap), start.Y + (i / columns) * 38);
-            button.Size = new Size(bw, 34);
+            int col = i % 2;
+            int row = i / 2;
+            var button = MakeButton(items[index].Label, items[index].Fill, TextMain,
+                () => Enqueue(items[index].Code, items[index].Label));
+            int width = (parent.Width - 42) / 2;
+            button.Location = new Point(14 + col * (width + gap), top + row * 42);
+            button.Size = new Size(width, 36);
             parent.Controls.Add(button);
+            parent.SizeChanged += (_, _) =>
+            {
+                int w = (parent.Width - 42) / 2;
+                button.Location = new Point(14 + col * (w + gap), top + row * 42);
+                button.Size = new Size(w, 36);
+            };
         }
+    }
+
+    private static Label MakeLabel(string value, float size, Color color, bool bold, Point? location = null)
+    {
+        return new Label
+        {
+            Text = value,
+            AutoSize = location is null,
+            Location = location ?? Point.Empty,
+            ForeColor = color,
+            BackColor = Color.Transparent,
+            Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular)
+        };
+    }
+
+    private ManboButton MakeButton(string text, Color fill, Color foreground, Action action)
+    {
+        var button = new ManboButton
+        {
+            Text = text,
+            FillColor = fill,
+            ForeColor = foreground,
+            Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+            Cursor = Cursors.Hand,
+            Margin = new Padding(4),
+            UseVisualStyleBackColor = false
+        };
+        button.Click += (_, _) => action();
+        return button;
+    }
+
+    private ManboButton HoldButton(string text, byte code, string label, Color fill)
+    {
+        var button = MakeButton(text, fill, TextMain, () => { });
+        button.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+        button.MouseDown += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left) Enqueue(code, label);
+        };
+        button.MouseUp += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left) Enqueue(0x31, "Отпускание движения / встать");
+        };
+        button.MouseCaptureChanged += (_, _) =>
+        {
+            if (!button.Capture && (Control.MouseButtons & MouseButtons.Left) == 0 && button.Tag as string == "held")
+            {
+                button.Tag = null;
+                Enqueue(0x31, "Отпускание движения / встать");
+            }
+        };
+        button.MouseDown += (_, _) => button.Tag = "held";
+        button.MouseUp += (_, _) => button.Tag = null;
+        return button;
     }
 
     private void RefreshPorts()
@@ -205,18 +391,27 @@ public sealed class MainForm : Form
         _ = Task.Run(() =>
         {
             string[] names;
-            try { names = SerialPort.GetPortNames().OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(); }
-            catch (Exception ex) { Ui(() => SetStatus("Ошибка списка COM: " + ex.Message, false)); return; }
-            finally { Interlocked.Exchange(ref _portScanBusy, 0); }
+            try { names = SerialPort.GetPortNames().OrderBy(x, StringComparer.OrdinalIgnoreCase).ToArray(); }
+            catch (Exception ex)
+            {
+                Ui(() => SetStatus("Ошибка списка COM: " + ex.Message, false));
+                Interlocked.Exchange(ref _portScanBusy, 0);
+                return;
+            }
+            Interlocked.Exchange(ref _portScanBusy, 0);
             if (IsDisposed || _closing) return;
             Ui(() =>
             {
                 string selected = _ports.SelectedItem?.ToString() ?? LoadLastPort() ?? "COM3";
-                _ports.BeginUpdate(); _ports.Items.Clear(); _ports.Items.AddRange(names); _ports.EndUpdate();
+                _ports.BeginUpdate();
+                _ports.Items.Clear();
+                _ports.Items.AddRange(names);
+                _ports.EndUpdate();
                 if (_ports.Items.Contains(selected)) _ports.SelectedItem = selected;
+                else if (_ports.Items.Contains("COM3")) _ports.SelectedItem = "COM3";
                 else if (_ports.Items.Count > 0) _ports.SelectedIndex = 0;
                 SaveLastPort(_ports.SelectedItem?.ToString());
-                SetStatus(_ports.SelectedItem is string port ? $"{port} найден в Windows · готов к командам" : "Bluetooth COM-порт не найден", false);
+                SetStatus(_ports.SelectedItem is string port ? $"{port} найден · готов к отправке команд" : "Bluetooth COM-порт не найден", false);
             });
         });
     }
@@ -224,11 +419,19 @@ public sealed class MainForm : Form
     private void Enqueue(byte code, string label)
     {
         var port = _ports.SelectedItem?.ToString();
-        if (string.IsNullOrWhiteSpace(port)) { SetStatus("Сначала выбери COM-порт", false); return; }
+        if (string.IsNullOrWhiteSpace(port))
+        {
+            SetStatus("Сначала выбери COM-порт", false);
+            return;
+        }
         SaveLastPort(port);
         if (_closing || _queue.IsAddingCompleted) return;
-        _queue.Add(new CommandItem(port, code, label));
-        _last.Text = $"В очереди: {label} · 0x{code:X2}";
+        try
+        {
+            _queue.Add(new CommandItem(port, code, label));
+            _last.Text = $"В очереди: {label} · 0x{code:X2}";
+        }
+        catch (InvalidOperationException) { }
     }
 
     private void SerialLoop()
@@ -238,9 +441,8 @@ public sealed class MainForm : Form
             var sw = Stopwatch.StartNew();
             try
             {
-                // Exact behaviour proven by the user's PowerShell test:
-                // open COM -> send one byte -> close COM. No persistent handle,
-                // no polling and no pySerial flush/worker state.
+                // Same tested transport as the PowerShell CMD test:
+                // open COM -> send a single byte -> close COM.
                 using (var port = new SerialPort(item.Port, 9600, Parity.None, 8, StopBits.One))
                 {
                     port.WriteTimeout = 1000;
@@ -260,8 +462,11 @@ public sealed class MainForm : Form
             {
                 sw.Stop();
                 string why = ex.Message;
-                if (why.Contains("Access is denied", StringComparison.OrdinalIgnoreCase)) why = "COM занят другой программой. Закрой другой Bluetooth-пульт.";
-                else if (why.Contains("FileNotFound", StringComparison.OrdinalIgnoreCase) || why.Contains("The system cannot find the file", StringComparison.OrdinalIgnoreCase)) why = "COM-порт исчез. Проверь сопряжение JDY-31.";
+                if (why.Contains("Access is denied", StringComparison.OrdinalIgnoreCase))
+                    why = "COM занят другой программой. Закрой Android-пульт и другие терминалы.";
+                else if (why.Contains("FileNotFound", StringComparison.OrdinalIgnoreCase) ||
+                         why.Contains("The system cannot find the file", StringComparison.OrdinalIgnoreCase))
+                    why = "COM-порт исчез. Проверь сопряжение JDY-31.";
                 Ui(() => SetStatus($"{item.Port}: {why}", false));
             }
         }
@@ -275,8 +480,8 @@ public sealed class MainForm : Form
 
     private void SetStatus(string message, bool good)
     {
-        _status.Text = message;
-        _status.ForeColor = good ? Color.FromArgb(54, 139, 105) : Muted;
+        _status.Text = "●  " + message;
+        _status.ForeColor = good ? Teal : Muted;
     }
 
     private void SaveLastPort(string? port)
@@ -287,18 +492,36 @@ public sealed class MainForm : Form
 
     private string? LoadLastPort()
     {
-        try { return JsonSerializer.Deserialize<SettingsModel>(File.ReadAllText(_settingsPath))?.LastPort; } catch { return null; }
+        try { return JsonSerializer.Deserialize<SettingsModel>(File.ReadAllText(_settingsPath))?.LastPort; }
+        catch { return null; }
     }
 
     private void StartVoice()
     {
         try
         {
-            if (_speech is not null) { _speech.RecognizeAsyncCancel(); _speech.Dispose(); _speech = null; _voiceButton.Text = "🎙 Слушать команду"; _voiceStatus.Text = "Голосовое управление остановлено"; return; }
-            var ru = SpeechRecognitionEngine.InstalledRecognizers().FirstOrDefault(x => x.Culture.Name.Equals("ru-RU", StringComparison.OrdinalIgnoreCase));
-            if (ru is null) { _voiceStatus.Text = "В Windows не установлен русский речевой пакет ru-RU"; return; }
+            if (_speech is not null)
+            {
+                _speech.RecognizeAsyncCancel();
+                _speech.Dispose();
+                _speech = null;
+                _voiceButton.Text = "🎙  Слушать команду";
+                _voiceStatus.Text = "Голосовое управление остановлено";
+                return;
+            }
+            var ru = SpeechRecognitionEngine.InstalledRecognizers()
+                .FirstOrDefault(x => x.Culture.Name.Equals("ru-RU", StringComparison.OrdinalIgnoreCase));
+            if (ru is null)
+            {
+                _voiceStatus.Text = "В Windows не установлен русский речевой пакет ru-RU";
+                return;
+            }
             _speech = new SpeechRecognitionEngine(ru);
-            var choices = new Choices("встань", "стой", "стоп", "вперёд", "вперед", "назад", "налево", "влево", "направо", "вправо", "сядь", "сесть", "ляг", "лечь", "привет", "поздоровайся", "хвост", "помаши хвостом", "прыжок", "прыгни", "покачивайся", "качайся", "включи свет", "свет включи", "выключи свет", "свет выключи");
+            var choices = new Choices(
+                "встань", "стой", "стоп", "вперёд", "вперед", "назад", "налево", "влево",
+                "направо", "вправо", "сядь", "сесть", "ляг", "лечь", "привет", "поздоровайся",
+                "хвост", "помаши хвостом", "прыжок", "прыгни", "покачивайся", "качайся",
+                "включи свет", "свет включи", "выключи свет", "свет выключи");
             var grammar = new Grammar(new GrammarBuilder(choices) { Culture = ru.Culture });
             _speech.LoadGrammar(grammar);
             _speech.SetInputToDefaultAudioDevice();
@@ -309,7 +532,7 @@ public sealed class MainForm : Form
                 var command = ResolveVoice(phrase);
                 if (command is { } c) Ui(() => Enqueue(c.Code, $"Голос: {phrase}"));
             };
-            _speech.RecognizeCompleted += (_, _) => Ui(() => { _voiceButton.Text = "🎙 Слушать команду"; });
+            _speech.RecognizeCompleted += (_, _) => Ui(() => { _voiceButton.Text = "🎙  Слушать команду"; });
             _speech.RecognizeAsync(RecognizeMode.Multiple);
             _voiceButton.Text = "Остановить голос";
             _voiceStatus.Text = "Слушаю команды на русском языке";
@@ -343,5 +566,101 @@ public sealed class MainForm : Form
         _queue.CompleteAdding();
         _serialThread.Join(1500);
         _queue.Dispose();
+    }
+
+    private Icon CreateWindowIcon()
+    {
+        using var bitmap = new Bitmap(64, 64);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.Clear(Bg);
+            using var brush = new SolidBrush(Teal);
+            graphics.FillEllipse(brush, 3, 3, 58, 58);
+            using var font = new Font("Segoe UI", 34, FontStyle.Bold, GraphicsUnit.Pixel);
+            using var textBrush = new SolidBrush(Bg);
+            using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            graphics.DrawString("M", font, textBrush, new RectangleF(3, 1, 58, 60), format);
+        }
+        IntPtr handle = bitmap.GetHicon();
+        try { return (Icon)Icon.FromHandle(handle).Clone(); }
+        finally { DestroyIcon(handle); }
+    }
+}
+
+internal sealed class ManboCard : Panel
+{
+    public ManboCard()
+    {
+        DoubleBuffered = true;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var path = Rounded(ClientRectangle, 18);
+        using var brush = new SolidBrush(BackColor);
+        using var pen = new Pen(Color.FromArgb(39, 72, 94), 1);
+        e.Graphics.FillPath(brush, path);
+        e.Graphics.DrawPath(pen, path);
+        base.OnPaint(e);
+    }
+
+    private static GraphicsPath Rounded(Rectangle bounds, int radius)
+    {
+        int d = radius * 2;
+        var path = new GraphicsPath();
+        path.AddArc(bounds.Left, bounds.Top, d, d, 180, 90);
+        path.AddArc(bounds.Right - d - 1, bounds.Top, d, d, 270, 90);
+        path.AddArc(bounds.Right - d - 1, bounds.Bottom - d - 1, d, d, 0, 90);
+        path.AddArc(bounds.Left, bounds.Bottom - d - 1, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+}
+
+internal sealed class ManboButton : Button
+{
+    public Color FillColor { get; set; } = Color.FromArgb(22, 48, 70);
+    private bool _hover;
+    private bool _pressed;
+
+    public ManboButton()
+    {
+        FlatStyle = FlatStyle.Flat;
+        FlatAppearance.BorderSize = 0;
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+    }
+
+    protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { _hover = false; _pressed = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnMouseDown(MouseEventArgs e) { _pressed = true; Invalidate(); base.OnMouseDown(e); }
+    protected override void OnMouseUp(MouseEventArgs e) { _pressed = false; Invalidate(); base.OnMouseUp(e); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var fill = FillColor;
+        if (_pressed) fill = ControlPaint.Dark(fill, 0.12f);
+        else if (_hover) fill = ControlPaint.Light(fill, 0.08f);
+        var rect = new Rectangle(0, 0, Width - 1, Height - 1);
+        using var path = new GraphicsPath();
+        int radius = Math.Min(15, Math.Max(7, Height / 5));
+        int d = radius * 2;
+        path.AddArc(rect.Left, rect.Top, d, d, 180, 90);
+        path.AddArc(rect.Right - d, rect.Top, d, d, 270, 90);
+        path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+        path.AddArc(rect.Left, rect.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        using var brush = new SolidBrush(fill);
+        using var pen = new Pen(Color.FromArgb(45, 82, 105), 1);
+        e.Graphics.FillPath(brush, path);
+        e.Graphics.DrawPath(pen, path);
+        TextRenderer.DrawText(e.Graphics, Text, Font, new Rectangle(7, 4, Width - 14, Height - 8),
+            Enabled ? ForeColor : Color.FromArgb(120, ForeColor),
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+            TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
     }
 }
