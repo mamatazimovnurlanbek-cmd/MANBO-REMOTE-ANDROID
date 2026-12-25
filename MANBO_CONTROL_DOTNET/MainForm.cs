@@ -173,6 +173,7 @@ public sealed class MainForm : Form
         var heading = MakeLabel("BLUETOOTH CONNECTION", 9, Teal, true);
         layout.Controls.Add(heading, 0, 0);
         layout.SetColumnSpan(heading, 5);
+        _ports.Dock = DockStyle.Fill;
         _ports.FlatStyle = FlatStyle.Flat;
         _ports.BackColor = PanelAlt;
         _ports.ForeColor = TextMain;
@@ -181,10 +182,12 @@ public sealed class MainForm : Form
         layout.Controls.Add(_ports, 0, 1);
 
         var refresh = MakeButton("Обновить", PanelAlt, TextMain, RefreshPorts);
+        refresh.Dock = DockStyle.Fill;
         refresh.Margin = new Padding(0, 2, 8, 0);
         layout.Controls.Add(refresh, 1, 1);
 
         var test = MakeButton("Проверить / ВСТАТЬ", Pink, TextMain, () => Enqueue(0x31, "Встать / проверить связь"));
+        test.Dock = DockStyle.Fill;
         test.Margin = new Padding(0, 2, 8, 0);
         layout.Controls.Add(test, 2, 1);
 
@@ -193,6 +196,7 @@ public sealed class MainForm : Form
             try { Process.Start(new ProcessStartInfo("ms-settings:bluetooth") { UseShellExecute = true }); }
             catch { SetStatus("Не удалось открыть настройки Bluetooth", false); }
         });
+        settings.Dock = DockStyle.Fill;
         settings.Margin = new Padding(0, 2, 8, 0);
         layout.Controls.Add(settings, 3, 1);
 
@@ -227,7 +231,9 @@ public sealed class MainForm : Form
         for (int i = 0; i < 3; i++) pad.RowStyles.Add(new RowStyle(SizeType.Percent, 33.333f));
         pad.Controls.Add(HoldButton("▲\nВПЕРЁД", 0x33, "Вперёд", Blue), 1, 0);
         pad.Controls.Add(HoldButton("◀  НАЛЕВО", 0x35, "Поворот влево", Lilac), 0, 1);
-        pad.Controls.Add(MakeButton("СТОП\nВСТАТЬ", Pink, TextMain, () => Enqueue(0x31, "Стоп / встать")), 1, 1);
+        var stopButton = MakeButton("СТОП\nВСТАТЬ", Pink, TextMain, () => Enqueue(0x31, "Стоп / встать"));
+        stopButton.Dock = DockStyle.Fill;
+        pad.Controls.Add(stopButton, 1, 1);
         pad.Controls.Add(HoldButton("НАПРАВО  ▶", 0x36, "Поворот вправо", Lilac), 2, 1);
         pad.Controls.Add(HoldButton("▼\nНАЗАД", 0x34, "Назад", Blue), 1, 2);
         movement.Controls.Add(pad);
@@ -353,6 +359,7 @@ public sealed class MainForm : Form
             ForeColor = foreground,
             Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
             Cursor = Cursors.Hand,
+            Size = new Size(150, 42),
             Margin = new Padding(4),
             UseVisualStyleBackColor = false
         };
@@ -363,6 +370,7 @@ public sealed class MainForm : Form
     private ManboButton HoldButton(string text, byte code, string label, Color fill)
     {
         var button = MakeButton(text, fill, TextMain, () => { });
+        button.Dock = DockStyle.Fill;
         button.Font = new Font("Segoe UI", 10, FontStyle.Bold);
         button.MouseDown += (_, e) =>
         {
