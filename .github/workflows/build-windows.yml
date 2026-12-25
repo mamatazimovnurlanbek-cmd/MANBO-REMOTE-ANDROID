@@ -31,11 +31,11 @@ jobs:
 
       - name: Package
         shell: pwsh
-        run: Compress-Archive -Path MANBO_CONTROL_DOTNET/publish/* -DestinationPath MANBO_CONTROL_4.0_WINDOWS.zip -Force
+        run: Compress-Archive -Path MANBO_CONTROL_DOTNET/publish/* -DestinationPath MANBO_CONTROL_5.0_WINDOWS.zip -Force
 
       - name: Upload Windows app
         uses: actions/upload-artifact@v4
         with:
-          name: MANBO-CONTROL-4.0-WINDOWS
+          name: MANBO-CONTROL-5.0-WINDOWS
           path: MANBO_CONTROL_4.0_WINDOWS.zip
           retention-days: 14
