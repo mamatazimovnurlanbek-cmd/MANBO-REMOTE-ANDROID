@@ -34,11 +34,11 @@ jobs:
         run: |
           Copy-Item MANBO_IPHONE_BRIDGE/START_BRIDGE.bat MANBO_IPHONE_BRIDGE/publish/
           Copy-Item MANBO_IPHONE_BRIDGE/README_RU.txt MANBO_IPHONE_BRIDGE/publish/
-          Compress-Archive -Path MANBO_IPHONE_BRIDGE/publish/* -DestinationPath MANBO-IPONE-BRIDGE-WINDOWS.zip -Force
+          Compress-Archive -Path MANBO_IPHONE_BRIDGE/publish/* -DestinationPath MANBO-IPHONE-BRIDGE-WINDOWS.zip -Force
 
       - name: Upload bridge
         uses: actions/upload-artifact@v4
         with:
           name: MANBO-IPHONE-BRIDGE-WINDOWS
-          path: MANBO-IPONE-BRIDGE-WINDOWS.zip
+          path: MANBO-IPHONE-BRIDGE-WINDOWS.zip
           retention-days: 14

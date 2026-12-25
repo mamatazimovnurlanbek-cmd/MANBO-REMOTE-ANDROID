@@ -256,7 +256,8 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 11) {
             sectionHeader("ТРЮКИ И ДЕЙСТВИЯ", subtitle: "Команды робота")
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                ForEach(actions, id: \.1) { item in
+                ForEach(0..<actions.count, id: \.self) { index in
+                    let item = actions[index]
                     Button { bridge.send(item.1, label: item.0) } label: {
                         HStack(spacing: 7) {
                             Circle().fill(teal.opacity(0.85)).frame(width: 6, height: 6)
