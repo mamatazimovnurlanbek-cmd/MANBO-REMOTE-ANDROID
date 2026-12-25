@@ -1,0 +1,156 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 56;
+    objects = {
+
+/* Begin PBXBuildFile section */
+        A10000000000000000000001 /* ManboRemoteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* ManboRemoteApp.swift */; };
+        A10000000000000000000002 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+        A20000000000000000000001 /* ManboRemoteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManboRemoteApp.swift; sourceTree = "<group>"; };
+        A20000000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+        A20000000000000000000003 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+        A20000000000000000000004 /* MANBO Remote.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MANBO Remote.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+        A30000000000000000000001 = {
+            isa = PBXGroup;
+            children = (
+                A30000000000000000000002 /* ManboRemote */,
+                A30000000000000000000003 /* Products */,
+            );
+            sourceTree = "<group>";
+        };
+        A30000000000000000000002 /* ManboRemote */ = {
+            isa = PBXGroup;
+            path = ManboRemote;
+            sourceTree = "<group>";
+            children = (
+                A20000000000000000000001 /* ManboRemoteApp.swift */,
+                A20000000000000000000002 /* Info.plist */,
+                A20000000000000000000003 /* Assets.xcassets */,
+            );
+        };
+        A30000000000000000000003 /* Products */ = {
+            isa = PBXGroup;
+            name = Products;
+            children = (A20000000000000000000004 /* MANBO Remote.app */);
+            sourceTree = "<group>";
+        };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+        A40000000000000000000001 /* ManboRemote */ = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = A50000000000000000000002 /* Build configuration list for PBXNativeTarget */;
+            buildPhases = (
+                A60000000000000000000001 /* Sources */,
+                A60000000000000000000002 /* Frameworks */,
+                A60000000000000000000003 /* Resources */,
+            );
+            buildRules = ();
+            dependencies = ();
+            name = ManboRemote;
+            productName = "MANBO Remote";
+            productReference = A20000000000000000000004 /* MANBO Remote.app */;
+            productType = "com.apple.product-type.application";
+        };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+        A70000000000000000000001 /* Project object */ = {
+            isa = PBXProject;
+            attributes = { BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600; };
+            buildConfigurationList = A50000000000000000000001 /* Build configuration list for PBXProject */;
+            compatibilityVersion = "Xcode 14.0";
+            developmentRegion = en;
+            hasScannedForEncodings = 0;
+            knownRegions = (en, Base, ru);
+            mainGroup = A30000000000000000000001;
+            productRefGroup = A30000000000000000000003;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (A40000000000000000000001 /* ManboRemote */);
+        };
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+        A60000000000000000000003 /* Resources */ = {
+            isa = PBXResourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (A10000000000000000000002 /* Assets.xcassets in Resources */);
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+        A60000000000000000000001 /* Sources */ = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (A10000000000000000000001 /* ManboRemoteApp.swift in Sources */);
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+        A80000000000000000000001 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+                CODE_SIGNING_ALLOWED = NO;
+                GENERATE_INFOPLIST_FILE = NO;
+                INFOPLIST_FILE = ManboRemote/Info.plist;
+                IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+                PRODUCT_BUNDLE_IDENTIFIER = com.manbo.remote.ios;
+                PRODUCT_NAME = "MANBO Remote";
+                SDKROOT = iphoneos;
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+            name = Debug;
+        };
+        A80000000000000000000002 /* Release */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+                CODE_SIGNING_ALLOWED = NO;
+                GENERATE_INFOPLIST_FILE = NO;
+                INFOPLIST_FILE = ManboRemote/Info.plist;
+                IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+                PRODUCT_BUNDLE_IDENTIFIER = com.manbo.remote.ios;
+                PRODUCT_NAME = "MANBO Remote";
+                SDKROOT = iphoneos;
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+            name = Release;
+        };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+        A50000000000000000000001 /* Build configuration list for PBXProject */ = {
+            isa = XCConfigurationList;
+            buildConfigurations = (A80000000000000000000003 /* Project Debug */, A80000000000000000000004 /* Project Release */);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        A50000000000000000000002 /* Build configuration list for PBXNativeTarget */ = {
+            isa = XCConfigurationList;
+            buildConfigurations = (A80000000000000000000001 /* Debug */, A80000000000000000000002 /* Release */);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+/* End XCConfigurationList section */
+        A80000000000000000000003 /* Project Debug */ = {isa = XCBuildConfiguration; buildSettings = {CLANG_ENABLE_MODULES = YES; }; name = Debug; };
+        A80000000000000000000004 /* Project Release */ = {isa = XCBuildConfiguration; buildSettings = {CLANG_ENABLE_MODULES = YES; }; name = Release; };
+    };
+    rootObject = A70000000000000000000001 /* Project object */;
+}

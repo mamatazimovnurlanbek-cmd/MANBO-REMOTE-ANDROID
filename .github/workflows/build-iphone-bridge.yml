@@ -1,0 +1,44 @@
+name: Build MANBO iPhone Windows Bridge
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'MANBO_IPHONE_BRIDGE/**'
+      - '.github/workflows/build-iphone-bridge.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore MANBO_IPHONE_BRIDGE/ManboIPhoneBridge.csproj
+
+      - name: Publish bridge
+        run: dotnet publish MANBO_IPHONE_BRIDGE/ManboIPhoneBridge.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o MANBO_IPHONE_BRIDGE/publish
+
+      - name: Add launcher and instructions
+        shell: pwsh
+        run: |
+          Copy-Item MANBO_IPHONE_BRIDGE/START_BRIDGE.bat MANBO_IPHONE_BRIDGE/publish/
+          Copy-Item MANBO_IPHONE_BRIDGE/README_RU.txt MANBO_IPHONE_BRIDGE/publish/
+          Compress-Archive -Path MANBO_IPHONE_BRIDGE/publish/* -DestinationPath MANBO-IPONE-BRIDGE-WINDOWS.zip -Force
+
+      - name: Upload bridge
+        uses: actions/upload-artifact@v4
+        with:
+          name: MANBO-IPHONE-BRIDGE-WINDOWS
+          path: MANBO-IPONE-BRIDGE-WINDOWS.zip
+          retention-days: 14
