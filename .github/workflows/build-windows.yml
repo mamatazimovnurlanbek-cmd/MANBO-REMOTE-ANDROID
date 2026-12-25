@@ -1,0 +1,41 @@
+name: Build MANBO CONTROL Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'MANBO_CONTROL_DOTNET/**'
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore MANBO_CONTROL_DOTNET/ManboControl.csproj
+
+      - name: Publish Windows x64
+        run: dotnet publish MANBO_CONTROL_DOTNET/ManboControl.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o MANBO_CONTROL_DOTNET/publish
+
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path MANBO_CONTROL_DOTNET/publish/* -DestinationPath MANBO_CONTROL_4.0_WINDOWS.zip -Force
+
+      - name: Upload Windows app
+        uses: actions/upload-artifact@v4
+        with:
+          name: MANBO-CONTROL-4.0-WINDOWS
+          path: MANBO_CONTROL_4.0_WINDOWS.zip
+          retention-days: 14
