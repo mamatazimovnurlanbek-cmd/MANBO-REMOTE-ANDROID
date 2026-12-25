@@ -264,8 +264,9 @@ public class MainActivity extends Activity {
         for (int i = 0; i < labels.length; i += 2) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
-            Button left = button(labels[i], colors[i], TEXT, 12);
-            left.setOnClickListener(v -> sendCommand(codes[i], labels[i]));
+            final int index = i;
+            Button left = button(labels[index], colors[index], TEXT, 12);
+            left.setOnClickListener(v -> sendCommand(codes[index], labels[index]));
             row.addView(left, new LinearLayout.LayoutParams(0, dp(48), 1));
             addSpaceHorizontal(row, 8);
             if (i + 1 < labels.length) {
