@@ -399,7 +399,7 @@ public sealed class MainForm : Form
         _ = Task.Run(() =>
         {
             string[] names;
-            try { names = SerialPort.GetPortNames().OrderBy(x, StringComparer.OrdinalIgnoreCase).ToArray(); }
+            try { names = SerialPort.GetPortNames().OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(); }
             catch (Exception ex)
             {
                 Ui(() => SetStatus("Ошибка списка COM: " + ex.Message, false));
